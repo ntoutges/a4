@@ -145,6 +145,23 @@ export function registerGrid(grid: grid_t) {
         registeredGrid,
     );
 
+    // Attempt to load last-saved position
+    const ss = sessionStorage.getItem("a4.xyz");
+    if (ss) {
+        try {
+            const { x, y, z } = JSON.parse(ss);
+
+            gx = x;
+            gy = y;
+            gls = z;
+
+            const scale = Math.exp(gls);
+
+            renderer.scale(scale, 0, 0);
+            renderer.offset(x / 10, y / 10);
+        } catch (err) {}
+    }
+
     requestAnimationFrame(animate);
 }
 
@@ -516,3 +533,8 @@ function getRelativeCanvasPos(x: number, y: number): { x: number; y: number } {
         y: (y - bbox.top) / bbox.height,
     };
 }
+
+// Save current position
+window.addEventListener("beforeunload", () => {
+    sessionStorage.setItem("a4.xyz", JSON.stringify({ x: gx, y: gy, z: gls }));
+});
