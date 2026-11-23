@@ -20,8 +20,9 @@ export class Map2D<K, V> {
      * @param x
      * @param y
      * @param value
+     * @returns true iff the element didn't exist before
      */
-    set(x: K, y: K, value: V): void {
+    set(x: K, y: K, value: V): boolean {
         let row = this.map.get(y);
         if (!row) {
             row = new Map();
@@ -29,7 +30,10 @@ export class Map2D<K, V> {
         }
 
         if (!row.has(x)) this._size++;
+
+        const existed = row.has(x);
         row.set(x, value);
+        return !existed;
     }
 
     /**
@@ -56,11 +60,12 @@ export class Map2D<K, V> {
      * Remove a value from the map at the given coordinates
      * @param x
      * @param y
+     * @returns true iff a value was removed
      */
-    delete(x: K, y: K): void {
+    delete(x: K, y: K): boolean {
         const row = this.map.get(y);
 
-        if (!row) return;
+        if (!row) return false;
 
         // Remove value from row
         if (row.has(x)) this._size--;
@@ -68,8 +73,10 @@ export class Map2D<K, V> {
 
         // Row empty: remove it from the map
         if (row.size === 0) {
-            this.map.delete(y);
+            return this.map.delete(y);
         }
+
+        return false;
     }
 
     /**
@@ -151,8 +158,9 @@ export class Set2D<K> {
      * Add some coordinates to the set
      * @param x
      * @param y
+     * @returns true iff the element didn't exist before
      */
-    add(x: K, y: K): void {
+    add(x: K, y: K): boolean {
         let row = this.set.get(y);
 
         if (!row) {
@@ -160,8 +168,10 @@ export class Set2D<K> {
             this.set.set(y, row);
         }
 
-        if (!row.has(x)) this._size++;
+        const existed = row.has(x);
+        if (!existed) this._size++;
         row.add(x);
+        return !existed;
     }
 
     /**
@@ -178,11 +188,12 @@ export class Set2D<K> {
      * Remove some coordinates from the set
      * @param x
      * @param y
+     * @returns true iff a value was removed
      */
-    delete(x: K, y: K): void {
+    delete(x: K, y: K): boolean {
         const row = this.set.get(y);
 
-        if (!row) return;
+        if (!row) return false;
 
         // Remove value from row
         if (row.has(x)) this._size--;
@@ -190,8 +201,10 @@ export class Set2D<K> {
 
         // Row empty: remove it from the set
         if (row.size === 0) {
-            this.set.delete(y);
+            return this.set.delete(y);
         }
+
+        return false;
     }
 
     /**

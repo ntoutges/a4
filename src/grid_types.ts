@@ -1,7 +1,7 @@
 import * as cells from "./cell_types";
 import * as diffs from "./diff_types";
 import * as cache from "./cache_types";
-import { ReadonlySet2D } from "./map2d.js";
+import { ReadonlyMap2D, ReadonlySet2D } from "./map2d.js";
 
 export type grid_options_t = {
     // Whether to wrap around the x and y axes when accessing cells out of bounds, defaulting to false (no wrapping)
@@ -98,6 +98,18 @@ export interface grid_t {
      * @returns     The cache, where every entry represents a cell in the grid
      */
     cache(cache: cache.cache_t, query?: string): ReadonlySet2D<number>;
+
+    /**
+     * Get the difference in some cache for some cell type. If the cache doesn't already exist, it will be created
+     * @param cache The cache query to get the cache for
+     * @param query Optional query string (representing the cache data) for faster cache retrieval.
+     * @returns     The difference cache, where every entry represents a cell in the grid. Values represent
+     * the diff (`true` => added, `false` => removed)
+     */
+    cached(
+        cache: cache.cache_t,
+        query?: string,
+    ): ReadonlyMap2D<number, boolean>;
 }
 
 /**
@@ -113,5 +125,5 @@ export interface readonly_grid_t extends Omit<
  */
 export interface grid_slice_t extends Omit<
     readonly_grid_t,
-    "slice" | "diffs" | "cache"
+    "slice" | "diffs" | "cache" | "cached"
 > {}

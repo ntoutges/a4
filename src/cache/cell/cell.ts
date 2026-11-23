@@ -11,7 +11,7 @@ import * as _cache from "../../cache_types.js";
 import * as _cells from "../../cell_types.js";
 import * as _grid from "../../grid_types.js";
 import * as cache from "../../cache.js";
-import { ReadonlySet2D, Set2D } from "../../map2d.js";
+import { Map2D, ReadonlySet2D, Set2D } from "../../map2d.js";
 
 export type cell_cache = {
     type: "cell";
@@ -27,6 +27,7 @@ class CellCompiled implements _cache.base_cache {
     private readonly descriptor: string;
 
     private readonly _cache: Set2D<number> = new Set2D();
+    private readonly _diffCache: Map2D<number, boolean> = new Map2D();
 
     readonly update: () => void;
 
@@ -51,6 +52,7 @@ class CellCompiled implements _cache.base_cache {
                     (!descMatch && cells.matches(this.proto, grid.cell(x, y)))
                 ) {
                     this._cache.add(x, y);
+                    this._diffCache.set(x, y, true);
                 }
             }
         }
@@ -60,12 +62,19 @@ class CellCompiled implements _cache.base_cache {
      * Quick update; Match exact descriptors, and update cache based on differences
      */
     qupdate(): void {
+        this._diffCache.clear(); // Reset diff cache
+
         for (const { x, y, to, from } of this.grid.diffs().cdiffs) {
             // Update cache based on descriptor matches
-            if (from.data.metadata.descriptor === this.descriptor)
-                this._cache.delete(x, y);
-            else if (to.data.metadata.descriptor === this.descriptor)
-                this._cache.add(x, y);
+            if (from.data.metadata.descriptor === this.descriptor) {
+                if (this._cache.delete(x, y)) {
+                    this._diffCache.set(x, y, false); // Mark position as removed
+                }
+            } else if (to.data.metadata.descriptor === this.descriptor) {
+                if (this._cache.add(x, y)) {
+                    this._diffCache.set(x, y, true); // Mark position as added
+                }
+            }
         }
     }
 
@@ -73,6 +82,8 @@ class CellCompiled implements _cache.base_cache {
      * Exact update; Check if the cell prototype matches the cached diff
      */
     eupdate(): void {
+        this._diffCache.clear(); // Reset diff cache
+
         for (const { x, y, to, from } of this.grid.diffs().cdiffs) {
             const fromMatches = cells.matches(this.proto, from);
             const toMatches = cells.matches(this.proto, to);
@@ -80,8 +91,15 @@ class CellCompiled implements _cache.base_cache {
             if (fromMatches === toMatches) continue; // No change in match status, skip
 
             // Update cache based on match status
-            if (fromMatches) this._cache.delete(x, y);
-            else this._cache.add(x, y);
+            if (fromMatches) {
+                if (this._cache.delete(x, y)) {
+                    this._diffCache.set(x, y, false); // Mark position as removed
+                }
+            } else {
+                if (this._cache.add(x, y)) {
+                    this._diffCache.set(x, y, true); // Mark position as added
+                }
+            }
         }
     }
 
@@ -89,11 +107,15 @@ class CellCompiled implements _cache.base_cache {
         return this._cache;
     }
 
+    getd() {
+        return this._diffCache;
+    }
+
     clear(): void {}
 }
 
 function identifier(data: cell_cache): string {
-    return data.cell.data.metadata.descriptor;
+    return `cell(${data.cell.data.metadata.descriptor})`;
 }
 
 function compile(

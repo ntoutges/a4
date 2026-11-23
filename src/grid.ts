@@ -12,7 +12,7 @@ import * as _grids from "./grid_types.js";
 import * as _cache from "./cache_types.js";
 import * as _cells from "./cell_types.js";
 import * as _diffs from "./diff_types.js";
-import { ReadonlySet2D } from "./map2d.js";
+import { ReadonlyMap2D, ReadonlySet2D } from "./map2d.js";
 
 /**
  * Create a grid from a 2D array of cell values, compiling the cell values into the internal format used by the automata system.
@@ -187,19 +187,39 @@ class Grid implements _grids.grid_t {
         for (const key of this._cacheOrder) this._cache.get(key)!.clear();
     }
 
-    cache(cache: _cache.cache_t, query?: string): ReadonlySet2D<number> {
+    /**
+     * Helper function to get/build caches
+     * @param cache The cache to get
+     * @param query The query string to make cache retrieval faster
+     * @returns The requested cache
+     */
+    private _getCache(
+        cache: _cache.cache_t,
+        query?: string,
+    ): _cache.base_cache {
         if (query === undefined) query = caches.identifier(cache); // Build query string
 
         // Cache already exists; return it
-        if (this._cache.has(query)) return this._cache.get(query)!.get();
+        if (this._cache.has(query)) return this._cache.get(query)!;
 
         // Cache doesn't yet exist; compile and store it
-        this._cacheOrder.unshift(query); // Track cache order for updates
+        this._cacheOrder.push(query); // Track cache order for updates
 
         const compiled = caches.compile(cache, this);
         this._cache.set(query, compiled);
 
-        return compiled.get();
+        return compiled;
+    }
+
+    cache(cache: _cache.cache_t, query?: string): ReadonlySet2D<number> {
+        return this._getCache(cache, query).get();
+    }
+
+    cached(
+        cache: _cache.cache_t,
+        query?: string,
+    ): ReadonlyMap2D<number, boolean> {
+        return this._getCache(cache, query).getd();
     }
 
     /**

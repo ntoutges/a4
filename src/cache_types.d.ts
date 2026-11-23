@@ -1,6 +1,6 @@
 import * as _grid from "./grid_types.js";
 import * as _cells from "./cell_types.js";
-import { ReadonlySet2D } from "./map2d.js";
+import { ReadonlyMap2D, ReadonlySet2D } from "./map2d.js";
 
 /** Registry of all registered cell types for type validation */
 export interface cache_registry {}
@@ -51,4 +51,11 @@ export interface base_cache {
      * Returns the current state of the cache
      */
     get(): ReadonlySet2D<number>;
+
+    /**
+     * Get the differences in the cache between the current and previous tick
+     * Value of `true` indicates that the cell was **added**
+     * Value of `false` indicates that the cell was *removed**
+     */
+    getd(): ReadonlyMap2D<number, boolean>;
 }

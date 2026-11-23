@@ -35,3 +35,7 @@ This pgrid is sparsely stored. To check if some diff lies in the grid, the diff 
 
 1. If the diff lies in an occupied pcell, that pcell (and all associated cells in the cache) are added to the cache entry
 2. If the pcells to the immediate left, right, and/or top-left of the diff are occupied, they are added to the cacne entry
+
+## Spatial Clumping
+
+As an optimization, if any pgrid cell contains a diff, all cells in adjacent pgrids are marked as needing an update.

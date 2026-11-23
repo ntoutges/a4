@@ -10,7 +10,7 @@ import * as _cells from "../../cell_types.js";
 import * as _grid from "../../grid_types.js";
 import * as cache from "../../cache.js";
 import * as ccell from "../cell/cell.js";
-import { ReadonlySet2D, Set2D, Map2D } from "../../map2d.js";
+import { ReadonlySet2D, Set2D, Map2D, ReadonlyMap2D } from "../../map2d.js";
 
 // Import required caches
 import "../cell/cell.js";
@@ -39,12 +39,18 @@ class BBOXCompiled implements _cache.base_cache {
      */
     private readonly pgrid: Map2D<number, Set2D<number>> = new Map2D();
 
+    /**
+     * Cache which cells in the pgrid have already been checked
+     */
+    private readonly pgrid_mask: Set2D<number> = new Set2D();
+
     private readonly vx: number; // X offset of the bounding box from the base cell origin
     private readonly vy: number; // Y offset of the bounding box from the base cell origin
     private readonly vwidth: number; // Width of the bounding box in grid units
     private readonly vheight: number; // Height of the bounding box in grid units
 
     private readonly _cache: Set2D<number> = new Set2D();
+    private readonly _diffCache: Map2D<number, boolean> = new Map2D();
 
     // Bounding box offsets to check
     static offsets = [
@@ -77,24 +83,32 @@ class BBOXCompiled implements _cache.base_cache {
         this.vy = bbox.minY;
         this.vwidth = bbox.maxX - bbox.minX;
         this.vheight = bbox.maxY - bbox.minY;
-
-        console.log(this.vx, this.vy, this.vwidth, this.vheight);
     }
 
     update(): void {
         this._cache.clear(); // Clear the internal cache before updating
-        this.pgrid.clear(); // Clear the position grid
+        this.pgrid_mask.clear(); // Clear pgrid mask
 
         // Get the base cell positions from the base cache
-        const basePositions = this.grid.cache(this.baseCache);
+        const basePositions = this.grid.cached(this.baseCache);
 
-        // Populate pgrid with the positions of the base cells
-        for (const pos of basePositions.keys()) {
-            const [x, y] = pos;
+        // Update pgrid with the positions of the base cells
+        for (const [x, y, add] of basePositions.entries()) {
             const [px, py] = this.toPGridSpace(x, y);
 
-            if (!this.pgrid.has(px, py)) this.pgrid.set(px, py, new Set2D());
-            this.pgrid.get(px, py)!.add(x, y);
+            if (add) {
+                if (!this.pgrid.has(px, py))
+                    this.pgrid.set(px, py, new Set2D());
+                this.pgrid.get(px, py)!.add(x, y);
+            } else {
+                const pcell = this.pgrid.get(px, py);
+                if (pcell) {
+                    pcell!.delete(x, y);
+
+                    // Cleanup
+                    if (pcell.size() == 0) this.pgrid.delete(px, py);
+                }
+            }
         }
 
         // Check all diffs against pgrid
@@ -103,14 +117,26 @@ class BBOXCompiled implements _cache.base_cache {
 
             // Check against all offsets
             for (const [ox, oy] of BBOXCompiled.offsets) {
-                if (!this.pgrid.has(px + ox, py + oy)) continue; // Invalid neighboring pgrid cell, skip
+                const gx = px + ox;
+                const gy = py + oy;
 
-                // Check if the changed cell is within the bounding box of any base cell in the left neighboring pgrid cell
-                for (const [vx, vy] of this.pgrid
-                    .get(px + ox, py + oy)!
-                    .keys()) {
-                    if (this.withinBBox(x, y, vx, vy)) this._cache.add(vx, vy);
+                if (!this.pgrid.has(gx, gy)) continue; // Invalid neighboring pgrid cell, skip
+
+                // Pgrid cell already checked!
+                if (this.pgrid_mask.has(gx, gy)) continue;
+                this.pgrid_mask.add(gx, gy);
+
+                // Add all cells
+                for (const [vx, vy] of this.pgrid.get(gx, gy)!.keys()) {
+                    this._cache.add(vx, vy);
                 }
+
+                // // Check if the changed cell is within the bounding box of exact cells
+                // for (const [vx, vy] of this.pgrid
+                //     .get(px + ox, py + oy)!
+                //     .keys()) {
+                //     if (this.withinBBox(x, y, vx, vy)) this._cache.add(vx, vy);
+                // }
             }
         }
     }
@@ -154,6 +180,10 @@ class BBOXCompiled implements _cache.base_cache {
         return this._cache;
     }
 
+    getd(): ReadonlyMap2D<number, boolean> {
+        return this._diffCache; // @TODO: Implementme
+    }
+
     clear(): void {}
 }
 
@@ -166,7 +196,7 @@ function identifier(data: bbox_cache): string {
         watch.sort((a, b) => a.localeCompare(b));
     }
 
-    return `${data.minX},${data.minY},${data.maxX},${data.maxY},${data.base.data.metadata.descriptor}(${watch.join(",")})`;
+    return `bbox(${data.minX},${data.minY},${data.maxX},${data.maxY},${data.base.data.metadata.descriptor}(${watch.join(",")}))`;
 }
 
 function compile(

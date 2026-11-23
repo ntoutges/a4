@@ -314,22 +314,27 @@ function preexec(
     }
 
     const origin = rule.reqs[rule.originReq];
+    const area = grid.width * grid.height;
 
-    // const cache = grid.cache({
-    //     type: "bbox",
-    //     minX: rule.metadata.minX,
-    //     minY: rule.metadata.minY,
-    //     maxX: rule.metadata.maxX,
-    //     maxY: rule.metadata.maxY,
-    //     base: origin.cell,
-    // });
-    const cache = grid.cache({
+    let cache = grid.cache({
         type: "cell",
         cell: origin.cell,
     });
 
-    // Heuristic: Too many points; Switch to rendering all cells
-    if (cache.size() > (grid.width * grid.height) / 4) {
+    // Heuristic: Too many base cells; Switch to simulating based on bbox
+    // if (cache.size() > area / 2) {
+    //     cache = grid.cache({
+    //         type: "bbox",
+    //         minX: rule.metadata.minX,
+    //         minY: rule.metadata.minY,
+    //         maxX: rule.metadata.maxX,
+    //         maxY: rule.metadata.maxY,
+    //         base: origin.cell,
+    //     });
+    // }
+
+    // Heuristic: Too many points; Switch to simulating all cells
+    if (cache.size() > area / 4) {
         return {
             bbox: {
                 mode: _rules.bbox_modes.ALL,
