@@ -8,6 +8,7 @@ import "../../src/cells/lerp/lerp.js";
 import "../../src/rules/spatial/spatial.js";
 import "../../src/rules/sequence/sequence.js";
 import "../../src/rules/quantum/quantum.js";
+import "../../src/rules/imove/imove.js";
 
 // Values stolen wholecloth from Automota V2.1
 const sand = {
@@ -68,47 +69,68 @@ const fallable = {
 
 // Fall sand down
 const sruled = {
-    type: "spatial",
+    type: "imove",
     before: `@
-             F`,
-    after: `A
+             _`,
+    after: `_
             @`,
-    scope: {
-        "@": sand,
-        A: air,
-        F: fallable,
+    rule: {
+        type: "spatial",
+        before: `@
+                 F`,
+        after: `A
+                @`,
+        scope: {
+            "@": sand,
+            A: air,
+            F: fallable,
+        },
     },
 } satisfies rule_t;
 
 // Fall sand to right
 const sruler = {
-    type: "spatial",
-    before: `@ A1
-             B A1`,
-    after: `A A1
-            B @`,
-    scope: {
-        "@": sand,
-        B: sand,
-        A: air,
-        A1: fallable,
-        A2: fallable,
+    type: "imove",
+    before: `@ _
+             _ _`,
+    after: `_ _
+            _ @`,
+    rule: {
+        type: "spatial",
+        before: `@ A1
+                 B A1`,
+        after: `A A1
+                B @`,
+        scope: {
+            "@": sand,
+            B: sand,
+            A: air,
+            A1: fallable,
+            A2: fallable,
+        },
     },
 } satisfies rule_t;
 
 // Fall sand to left
 const srulel = {
-    type: "spatial",
-    before: `A1 @
-             A2 B`,
-    after: `A1 A
-            @ B`,
-    scope: {
-        "@": sand,
-        B: sand,
-        A: air,
-        A1: fallable,
-        A2: fallable,
+    type: "imove",
+    before: `_ @
+             _ _`,
+    after: `_ _
+            @ _`,
+    rule: {
+        type: "spatial",
+        before: `A1 @
+                 A2 B`,
+        after: `A1 A
+                @ B`,
+        scope: {
+            "@": sand,
+            B: sand,
+            A: air,
+            A1: fallable,
+            A2: fallable,
+        },
     },
 } satisfies rule_t;
 

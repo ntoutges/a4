@@ -66,6 +66,7 @@ function execute(
     // Store all cell differences resulting from running the rule on the grid
     const allDiffs: Required<_diffs.diffs> = {
         cdiffs: [],
+        tdiffs: [],
     };
 
     // Keep track of all cell differences resulting from running the rule on the grid
@@ -134,11 +135,10 @@ function subexec(
     if (!diffs) return false; // Rule failed to execute at this location, skip
 
     const cdiffs = diffs.cdiffs;
+    const tdiffs = diffs.tdiffs ?? [];
 
     // Make copies of cdiff objects to avoid modifying the original diffs returned by the rule execution
-    for (const i in cdiffs) {
-        cdiffs[i] = { ...cdiffs[i] };
-    }
+    for (const i in cdiffs) cdiffs[i] = { ...cdiffs[i] };
 
     // Check if any diffs step on `reserved` cells
     // If so: the entire rule is invalid at this location, skip
@@ -153,6 +153,17 @@ function subexec(
         if (reserved.has(key)) return false;
     }
 
+    // Update translation diffs' positions without modifying original object
+    for (const i in tdiffs) {
+        tdiffs[i] = {
+            ...tdiffs[i],
+
+            // Convert from relative rule-space to absolute grid-space
+            x: tdiffs[i].x + x,
+            y: tdiffs[i].y + y,
+        };
+    }
+
     // Success! Apply all new diffs to allDiffs
 
     // Add all cdiffs to tracked diffs
@@ -160,6 +171,11 @@ function subexec(
         const key = getReservationKey(grid, cdiff.x, cdiff.y);
         reserved.add(key);
         allDiffs.cdiffs.push(cdiff);
+    }
+
+    // Add all tdiffs to tracked diffs
+    for (const tdiff of tdiffs) {
+        allDiffs.tdiffs.push(tdiff);
     }
 
     return true;
@@ -175,6 +191,12 @@ function apply(grid: _grids.grid_t, diffs: Required<_diffs.diffs>) {
     for (const cdiff of diffs.cdiffs) {
         grid.write(cdiff.x, cdiff.y, cdiff.to);
     }
+
+    for (const tdiff of diffs.tdiffs) {
+        grid.interp(tdiff);
+    }
+
+    grid.findiff();
 }
 
 /**

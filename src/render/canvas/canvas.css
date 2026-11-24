@@ -1,0 +1,12 @@
+*:has(> .a4-canvas-anim) {
+    position: relative;
+}
+
+.a4-canvas-anim {
+    pointer-events: none;
+    background: transparent;
+
+    position: absolute;
+    top: 0px;
+    left: 0px;
+}

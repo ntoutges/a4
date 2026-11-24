@@ -10,7 +10,10 @@ import * as _cells from "../../cell_types.js";
 import * as _grids from "../../grid_types.js";
 import * as _canvas from "./canvas.js";
 import * as cells from "../../cells.js";
+import * as _diffs from "../../diff_types.js";
 import { Map2D, Set2D } from "../../map2d.js";
+
+import "./canvas.css";
 
 /** Data about each chunk */
 type chunk_entry = Readonly<{
@@ -34,8 +37,13 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
     };
     readonly grid: _grids.grid_t;
 
-    private readonly canvas: HTMLCanvasElement; // Canvas to render to
-    private readonly ctx: CanvasRenderingContext2D; // 2D context of canvas to render
+    // Main render output
+    private readonly bgCanvas: HTMLCanvasElement; // Main Canvas to render to
+    private readonly bgCtx: CanvasRenderingContext2D; // 2D context of main canvas to render
+
+    // "Animating" render output--used for transient animations
+    private readonly animCanvas: HTMLCanvasElement; // "Animating" canvas to render to
+    private readonly animCtx: CanvasRenderingContext2D; // 2D context of animating canvas
 
     private readonly debug: {
         chunk: boolean; // Render empty chunks as psuedo-random colors
@@ -91,6 +99,23 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
     /** Time (relative to process.now()) when `fl` must end */
     private chunk_fl_end!: number;
 
+    /** The period (in ms) that the underlying simulation is running at */
+    private sim_period: number = 0;
+
+    /**
+     * Store when the current interpolation phase started
+     * Set to `NULL` if not currently interpolating
+     */
+    private interp_start: number | null = null;
+
+    /**
+     * Last grid generation we have seen
+     * Used to start interpolation frames
+     */
+    private last_gen: number = -1;
+
+    private readonly animations: _diffs.tdiff[] = [];
+
     constructor(renderer: _canvas.canvas_render, grid: _grids.grid_t) {
         this.grid = grid;
 
@@ -108,11 +133,38 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
         // Bind methods that need to be passed as callbacks and rely on `this`
         this.removeChunk = this.removeChunk.bind(this);
 
-        this.canvas = renderer.canvas;
-        this.ctx = renderer.canvas.getContext("2d")!;
-        this.ctx.imageSmoothingEnabled = false;
+        this.bgCanvas = document.createElement("canvas");
+        this.bgCanvas.classList.add("a4-canvas-main");
+        renderer.container.append(this.bgCanvas);
+        this.bgCtx = this.bgCanvas.getContext("2d")!;
+        this.bgCtx.imageSmoothingEnabled = false;
+
+        this.animCanvas = document.createElement("canvas");
+        this.animCanvas.classList.add("a4-canvas-anim");
+        renderer.container.append(this.animCanvas);
+        this.animCtx = this.animCanvas.getContext("2d")!;
+        this.animCtx.imageSmoothingEnabled = false;
+
+        // Resize canvases when required
+        const observer = new ResizeObserver(this.onContainerResize.bind(this));
+        observer.observe(renderer.container);
 
         // Initialize viewport dimensions and chunking strategy based on initial canvas size
+        this.update();
+    }
+
+    private onContainerResize(entries: ResizeObserverEntry[]) {
+        for (const entry of entries) {
+            const width = entry.contentRect.width;
+            const height = entry.contentRect.height;
+
+            // Update canvas sizes
+            this.bgCanvas.width = width;
+            this.bgCanvas.height = height;
+            this.animCanvas.width = width;
+            this.animCanvas.height = height;
+        }
+
         this.update();
     }
 
@@ -135,7 +187,7 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
         this.context.ctx.resetTransform();
         this.context.ctx.scale(this.cell_size, this.cell_size);
         this.context.ctx.translate(x - chunk.gx, y - chunk.gy); // Get offset relative to chunk
-        this.ctx.imageSmoothingEnabled = false;
+        this.bgCtx.imageSmoothingEnabled = false;
 
         const result = cells.render(cell, this.context);
 
@@ -147,11 +199,16 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
 
     post(rlen: number): void {}
 
+    period(period: number): void {
+        this.sim_period = period;
+    }
+
     /**
      * Render chunk data to the canvas
      */
     animate(): void {
-        this.ctx.imageSmoothingEnabled = false;
+        const now = performance.now();
+        this.bgCtx.imageSmoothingEnabled = false;
 
         // Precompute chunk constants
         const scale_factor = this.cell_size * this.vs;
@@ -175,6 +232,42 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
             if (!finished) break;
         }
 
+        // Animations enabled
+        if (this.sim_period > 0) {
+            // New data just delivered; Start new interpolation period
+            if (this.last_gen != this.grid.gediff()) {
+                this.last_gen = this.grid.gediff();
+
+                // Copy tdiffs into animation list
+                this.animations.splice(0);
+                this.animations.push(...this.grid.diffs().tdiffs);
+
+                // Some animation to run, start animating
+                if (this.animations.length > 0) this.interp_start = now;
+            }
+
+            // Draw interpolation frames to their own layer
+            if (this.interp_start !== null) {
+                this.animCtx.beginPath();
+                this.animCtx.clearRect(
+                    0,
+                    0,
+                    this.animCanvas.width,
+                    this.animCanvas.height,
+                );
+
+                // Animation finished--clear animation layer!
+                if (now > this.interp_start + this.sim_period) {
+                    this.interp_start = null;
+                } else {
+                    const factor = (now - this.interp_start) / this.sim_period;
+                    this.animate_animations(factor, scale_factor, xoff, yoff);
+                }
+
+                this.animCtx.closePath();
+            }
+        }
+
         // Redraw the entire canvas from available chunks
         // TODO: Optimize by only redrawing required chunks
         // IE: translation changes only require redrawing boundary chunks
@@ -183,7 +276,12 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
             const { minX, maxX, minY, maxY } = this.getViewportBounds(true);
 
             // Clear canvas
-            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            this.bgCtx.clearRect(
+                0,
+                0,
+                this.bgCanvas.width,
+                this.bgCanvas.height,
+            );
             for (let cy = minY; cy <= maxY; cy++) {
                 const dest_y = cy * vheight - yoff;
 
@@ -193,7 +291,7 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
                     const chunk = this.chunks.get(cx, cy);
                     if (!chunk) continue; // Invalid chunk; Ignore!
 
-                    this.ctx.drawImage(
+                    this.bgCtx.drawImage(
                         chunk.canvas,
                         dest_x,
                         dest_y,
@@ -218,11 +316,69 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
             const dest_x = cx * vwidth - xoff;
             const dest_y = cy * vheight - yoff;
 
-            this.ctx.drawImage(chunk.canvas, dest_x, dest_y, vwidth, vheight);
+            this.bgCtx.drawImage(chunk.canvas, dest_x, dest_y, vwidth, vheight);
         }
 
         // Mark all chunks as clean after rendering
         this.chunks_dirty.clear();
+    }
+
+    /**
+     * Animate animations
+     * @param factor    The LERP factor, in range [0, 1)
+     */
+    private animate_animations(
+        factor: number,
+        scale_factor: number,
+        xoff: number,
+        yoff: number,
+    ): void {
+        this.context.ctx = this.animCtx;
+
+        // Render covers
+        for (const animation of this.animations) {
+            const srcX = animation.x + animation.translate.dx;
+            const srcY = animation.y + animation.translate.dy;
+
+            // Hide destination during animation using cover cell
+            this.animCtx.scale(scale_factor, scale_factor);
+            this.animCtx.translate(
+                srcX - xoff / scale_factor,
+                srcY - yoff / scale_factor,
+            );
+            cells.render(animation.translate.cover, this.context);
+            this.animCtx.resetTransform();
+        }
+
+        // Render main animation
+        for (const animation of this.animations) {
+            // Get cell whose image will be translated
+            const srcX = animation.x + animation.translate.dx;
+            const srcY = animation.y + animation.translate.dy;
+            const chunk_coords = this.getChunkCoordsFromGrid(srcX, srcY);
+            const chunk = this.chunks.get(chunk_coords.x, chunk_coords.y);
+
+            if (!chunk) continue; // Invalid animation
+
+            // Get destination from LERP
+            const dstX = animation.x + factor * animation.translate.dx;
+            const dstY = animation.y + factor * animation.translate.dy;
+
+            this.animCtx.imageSmoothingEnabled = false;
+
+            // Fill in animated cell
+            this.animCtx.drawImage(
+                chunk.canvas,
+                this.cell_size * (srcX - chunk.gx),
+                this.cell_size * (srcY - chunk.gy),
+                this.cell_size,
+                this.cell_size,
+                scale_factor * dstX - xoff,
+                scale_factor * dstY - yoff,
+                scale_factor,
+                scale_factor,
+            );
+        }
     }
 
     /**
@@ -285,8 +441,8 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
     update(): void {
         // Update viewport dimensions in grid units based on new canvas size
         // Rounded up to ensure integer width/height (Exact precision of viewport dimensions isn't important)
-        const vw = Math.ceil(this.ctx.canvas.width / this.cell_size);
-        const vh = Math.ceil(this.ctx.canvas.height / this.cell_size);
+        const vw = Math.ceil(this.bgCtx.canvas.width / this.cell_size);
+        const vh = Math.ceil(this.bgCtx.canvas.height / this.cell_size);
 
         if (vw === this.vw && vh === this.vh) return; // No change in viewport dimensions, do nothing
 
@@ -319,11 +475,11 @@ export class CanvasRender implements _renders.base_renderer<_canvas.canvas_ctx> 
         // Get coordinates in grid space by applying inverse of current camera transformations to the given canvas coordinates
         return {
             x: Math.floor(
-                (x * this.ctx.canvas.width) / (this.cell_size * this.vs) +
+                (x * this.bgCtx.canvas.width) / (this.cell_size * this.vs) +
                     this.vx / this.vs,
             ),
             y: Math.floor(
-                (y * this.ctx.canvas.height) / (this.cell_size * this.vs) +
+                (y * this.bgCtx.canvas.height) / (this.cell_size * this.vs) +
                     this.vy / this.vs,
             ),
         };

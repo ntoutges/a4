@@ -115,6 +115,8 @@ class TerminalRender implements _renders.base_renderer<terminal_ctx> {
         this.write(output);
     }
 
+    period(period: number): void {}
+
     private _color(color: string): void {
         /** @TODO Implement color handling */
     }

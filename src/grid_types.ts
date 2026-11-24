@@ -76,6 +76,12 @@ export interface grid_t {
     write(x: number, y: number, cell: cells.fcell_t): void;
 
     /**
+     * Apply some interpolation to occur in the next frame
+     * @param diff  The translation diff that describes the interpolation to apply
+     */
+    interp(diff: diffs.tdiff): void;
+
+    /**
      * Get the differences since the last `cldiff` command
      * @returns The internal diffs. Do _NOT_ attempt to modify these values
      */
@@ -90,6 +96,17 @@ export interface grid_t {
      * Clear diff list
      */
     cldiff(): void;
+
+    /**
+     * Indicate that diffs have been finalized and the grid is no longer being updated this simulating step
+     */
+    findiff(): void;
+
+    /**
+     * Get the generation counter for the current set of diffs
+     * Value changes whenever new diffs are received
+     */
+    gediff(): number;
 
     /**
      * Get the cache for some cell type. If the cache doesn't already exist, it will be created
@@ -117,7 +134,7 @@ export interface grid_t {
  */
 export interface readonly_grid_t extends Omit<
     grid_t,
-    "write" | "cldiff" | "chdiff"
+    "write" | "interp" | "cldiff" | "chdiff"
 > {}
 
 /**
@@ -125,5 +142,5 @@ export interface readonly_grid_t extends Omit<
  */
 export interface grid_slice_t extends Omit<
     readonly_grid_t,
-    "slice" | "diffs" | "cache" | "cached"
+    "slice" | "diffs" | "cache" | "cached" | "interp" | "gediff" | "findiff"
 > {}

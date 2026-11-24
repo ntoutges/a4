@@ -14,8 +14,8 @@ import * as crender from "./crender.js";
 export type canvas_render = {
     type: "canvas";
 
-    /** The canvas element to draw to */
-    canvas: HTMLCanvasElement;
+    /** The element to hold the render planes */
+    container: HTMLElement;
 
     /** Various debug flags */
     debug?: {

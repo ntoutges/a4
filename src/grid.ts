@@ -58,6 +58,7 @@ class Grid implements _grids.grid_t {
     readonly width: number;
     readonly wrap: Readonly<{ x: boolean; y: boolean }>;
     readonly padding: Readonly<{ n: number; s: number; e: number; w: number }>;
+    private _gen: number = 0;
 
     /** Internal cell storage */
     private readonly cells: _cells.fcell_t[][] = [];
@@ -68,6 +69,7 @@ class Grid implements _grids.grid_t {
     /** Set of all differences since the last `cldiff` call */
     private readonly _diffs: Required<_diffs.fdiffs> = {
         cdiffs: [],
+        tdiffs: [],
     };
 
     /** Map cache descriptors to their entries */
@@ -171,6 +173,10 @@ class Grid implements _grids.grid_t {
         this.cells[y][x] = cell;
     }
 
+    interp(diff: _diffs.tdiff): void {
+        this._diffs.tdiffs.push(diff);
+    }
+
     diffs(): Required<_diffs.fdiffs> {
         return this._diffs;
     }
@@ -182,9 +188,18 @@ class Grid implements _grids.grid_t {
 
     cldiff(): void {
         this._diffs.cdiffs.splice(0);
+        this._diffs.tdiffs.splice(0);
 
-        // Tell caches about the cleared diffs
+        // Tell caches about the cleared cdiffs
         for (const key of this._cacheOrder) this._cache.get(key)!.clear();
+    }
+
+    gediff(): number {
+        return this._gen;
+    }
+
+    findiff() {
+        this._gen = (this._gen + 1) % Number.MAX_SAFE_INTEGER;
     }
 
     /**

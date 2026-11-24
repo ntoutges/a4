@@ -4,6 +4,7 @@ import { cell_t, rule_t } from "../../src/module.js";
 import "../../src/cells/color/color.js";
 import "../../src/cells/lerp/lerp.js";
 import "../../src/rules/spatial/spatial.js";
+import "../../src/rules/imove/imove.js";
 
 // Values stolen wholecloth from Automota V2.1
 const sand = {
@@ -38,15 +39,22 @@ const air = {
 
 // Fall sand down
 const sruled = {
-    type: "spatial",
+    type: "imove",
     before: `@
-             F`,
-    after: `A
+             _`,
+    after: `_
             @`,
-    scope: {
-        "@": sand,
-        A: air,
-        F: air,
+    rule: {
+        type: "spatial",
+        before: `@
+                 F`,
+        after: `A
+                @`,
+        scope: {
+            "@": sand,
+            A: air,
+            F: air,
+        },
     },
 } satisfies rule_t;
 

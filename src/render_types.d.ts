@@ -75,6 +75,13 @@ export interface base_renderer<T extends { type: string }> {
      * @param rlen  The number of cells rendered in the current frame
      */
     post(rlen: number): void;
+
+    /**
+     * Tell the render the rate at what the underlying
+     * simulation is running at, for use in interpolating data
+     * @param period    The period (in ms) at which the underlying simulation is running
+     */
+    period(period: number): void;
 }
 
 /**

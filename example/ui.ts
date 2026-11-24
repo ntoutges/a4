@@ -57,8 +57,7 @@ let dragging: boolean = false; // Dragging scene
 
 const cellSidebar = document.getElementById("sidebar-cells") as HTMLElement;
 const ctlSidebar = document.getElementById("sidebar-controls") as HTMLElement;
-const canvas = document.getElementById("canvas") as HTMLCanvasElement;
-const canvasResizeObserver = new ResizeObserver(onCanvasResize);
+const container = document.getElementById("render") as HTMLElement;
 
 const ctlPlay = document.getElementById("control-play") as HTMLElement;
 const ctlPause = document.getElementById("control-pause") as HTMLElement;
@@ -74,12 +73,11 @@ cellSidebar.addEventListener("pointerup", cellClick, { capture: true });
 cellSidebar.addEventListener("contextmenu", (e) => e.preventDefault(), {
     capture: true,
 });
-canvas.addEventListener("pointerdown", canvasPointerDown);
-canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-canvas.addEventListener("pointermove", canvasPointerMove);
-canvas.addEventListener("pointerup", canvasPointerUp);
-canvas.addEventListener("wheel", canvasScale);
-canvasResizeObserver.observe(canvas);
+container.addEventListener("pointerdown", canvasPointerDown);
+container.addEventListener("contextmenu", (e) => e.preventDefault());
+container.addEventListener("pointermove", canvasPointerMove);
+container.addEventListener("pointerup", canvasPointerUp);
+container.addEventListener("wheel", canvasScale);
 
 ctlPlay.addEventListener("click", simToggle);
 ctlPause.addEventListener("click", simToggle);
@@ -132,7 +130,7 @@ export function registerGrid(grid: grid_t) {
     renderer = render.compile<"canvas">(
         {
             type: "canvas",
-            canvas: canvas,
+            container: container,
 
             debug: {
                 // chunk: true,
@@ -163,6 +161,7 @@ export function registerGrid(grid: grid_t) {
     }
 
     requestAnimationFrame(animate);
+    simAdjust();
 }
 
 /**
@@ -233,6 +232,7 @@ function simAdjust() {
     const period = 1000 * Math.exp(raw * Math.log(10 / 1000));
 
     tickInterval.period(period);
+    renderer?.period(period);
     ctlIndicatorBar.style.setProperty("--factor", raw.toString());
     ctlIndicatorBar.classList.toggle("strobing", period < 100);
 }
@@ -350,7 +350,7 @@ function canvasPointerDown(e: PointerEvent) {
     const { x, y } = getRelativeCanvasPos(e.pageX, e.pageY);
     const { x: cx, y: cy } = renderer.getCell(x, y);
 
-    canvas.setPointerCapture(e.pointerId);
+    container.setPointerCapture(e.pointerId);
 
     if (e.button === 0 && !e.shiftKey) {
         mainDrawing = true;
@@ -498,14 +498,6 @@ function canvasScale(e: WheelEvent) {
     lastCY = oy;
 }
 
-function onCanvasResize() {
-    const bbox = canvas.getBoundingClientRect();
-    canvas.width = bbox.width;
-    canvas.height = bbox.height;
-
-    renderer?.update();
-}
-
 /**
  * Get the selected cell
  * @param selected  The selected cell to generate
@@ -526,7 +518,7 @@ function generateSelectedCell(selected: string | null): fcell_t | null {
  * @returns The relative position (0 = top/left, 1 = bottom/right)
  */
 function getRelativeCanvasPos(x: number, y: number): { x: number; y: number } {
-    const bbox = canvas.getBoundingClientRect();
+    const bbox = container.getBoundingClientRect();
 
     return {
         x: (x - bbox.left) / bbox.width,

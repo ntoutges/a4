@@ -23,9 +23,8 @@
     height: 100%;
 }
 
-#canvas {
+#render {
     flex-grow: 1;
-
     width: 0px;
 }
 
