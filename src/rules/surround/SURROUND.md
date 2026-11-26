@@ -32,7 +32,7 @@ type surround_rule = {
 
 ### Mask
 
-The mask is used to determine which parts of the grid surrounding the cell should be counted. This is laid out as a picture, which funcitons the same as the picture used in the `spatial` rule.
+The mask is used to determine which parts of the grid surrounding the cell should be counted. This is laid out as a picture, which functions the same as the picture used in the `spatial` rule.
 
 ### After
 
@@ -63,7 +63,7 @@ The following surround rule shows the death portion of Conway's Game of Life
 
 ```ts
 
-// Assume air/water are defined cell types
+// Assume alive/dead are defined cell types
 const alive: cell_t = { /* ... */ };
 const dead: cell_t = { /* ... */ };
 
