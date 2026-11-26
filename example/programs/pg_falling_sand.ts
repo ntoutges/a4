@@ -9,6 +9,7 @@ import "../../src/rules/spatial/spatial.js";
 import "../../src/rules/sequence/sequence.js";
 import "../../src/rules/quantum/quantum.js";
 import "../../src/rules/imove/imove.js";
+import "../../src/rules/key/key.js";
 
 // Values stolen wholecloth from Automota V2.1
 const sand = {
@@ -69,21 +70,26 @@ const fallable = {
 
 // Fall sand down
 const sruled = {
-    type: "imove",
-    before: `@
-             _`,
-    after: `_
-            @`,
+    type: "key",
+    key: " ", // Fall iff `g` key not held down
+    state: false,
     rule: {
-        type: "spatial",
+        type: "imove",
         before: `@
-                 F`,
-        after: `A
+                 _`,
+        after: `_
                 @`,
-        scope: {
-            "@": sand,
-            A: air,
-            F: fallable,
+        rule: {
+            type: "spatial",
+            before: `@
+                     F`,
+            after: `A
+                    @`,
+            scope: {
+                "@": sand,
+                A: air,
+                F: fallable,
+            },
         },
     },
 } satisfies rule_t;
